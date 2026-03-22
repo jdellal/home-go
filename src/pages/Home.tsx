@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { fetchStations, fetchTraffic, distanceKm, type Station, type TrafficBoth } from '../services/api'
+import { fetchStations, fetchTraffic, fetchAirQuality, distanceKm, type Station, type TrafficBoth, type AirQuality } from '../services/api'
 import TrafficCard from '../components/TrafficCard'
+import AirQualityCard from '../components/AirQualityCard'
 
 const Spinner = ({ size = 'w-4 h-4' }: { size?: string }) => (
   <svg className={`animate-spin ${size}`} fill="none" viewBox="0 0 24 24">
@@ -18,6 +19,10 @@ export default function Home() {
   const [traffic, setTraffic] = useState<TrafficBoth | null>(null)
   const [trafficLoading, setTrafficLoading] = useState(true)
   const [trafficError, setTrafficError] = useState<string | null>(null)
+
+  const [air, setAir] = useState<AirQuality | null>(null)
+  const [airLoading, setAirLoading] = useState(true)
+  const [airError, setAirError] = useState<string | null>(null)
 
   const [direction, setDirection] = useState<'aller' | 'retour' | null>(null)
 
@@ -61,9 +66,23 @@ export default function Home() {
     }
   }
 
+  const loadAir = async () => {
+    try {
+      setAirLoading(true)
+      setAirError(null)
+      const data = await fetchAirQuality()
+      setAir(data)
+    } catch {
+      setAirError('Impossible de recuperer la qualite de l\'air.')
+    } finally {
+      setAirLoading(false)
+    }
+  }
+
   useEffect(() => {
     loadPrices()
     loadTraffic()
+    loadAir()
   }, [])
 
   const formatDate = (iso: string | null) => {
@@ -119,6 +138,15 @@ export default function Home() {
               </>
             )}
           </div>
+
+          {/* --- Qualite de l'air --- */}
+          {airLoading && (
+            <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+              <Spinner /> Qualite de l'air...
+            </div>
+          )}
+          {airError && <p className="text-sm text-red-500">{airError}</p>}
+          {!airLoading && !airError && air && <AirQualityCard air={air} />}
 
           {/* --- Prix stations --- */}
           {stations.map((s, index) => (

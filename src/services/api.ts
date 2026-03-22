@@ -76,3 +76,42 @@ export async function fetchTraffic(): Promise<TrafficBoth> {
   ])
   return { aller, retour }
 }
+
+// --- Qualite de l'air Open-Meteo ---
+
+export type AirQuality = {
+  aqi: number
+  pm25: number
+  no2: number
+  ozone: number
+  label: 'Bon' | 'Moyen' | 'Dégradé' | 'Mauvais' | 'Très mauvais'
+  color: 'green' | 'yellow' | 'orange' | 'red' | 'purple'
+}
+
+function aqiMeta(aqi: number): Pick<AirQuality, 'label' | 'color'> {
+  if (aqi <= 20)  return { label: 'Bon',          color: 'green'  }
+  if (aqi <= 40)  return { label: 'Bon',          color: 'green'  }
+  if (aqi <= 60)  return { label: 'Moyen',        color: 'yellow' }
+  if (aqi <= 80)  return { label: 'Dégradé',      color: 'orange' }
+  if (aqi <= 100) return { label: 'Mauvais',      color: 'red'    }
+  return            { label: 'Très mauvais',  color: 'purple' }
+}
+
+export async function fetchAirQuality(): Promise<AirQuality> {
+  const url =
+    `https://air-quality-api.open-meteo.com/v1/air-quality` +
+    `?latitude=45.1885&longitude=5.7245&current=european_aqi,pm2_5,nitrogen_dioxide,ozone`
+
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`Air Quality ${res.status}`)
+  const data = await res.json()
+  const c = data.current
+
+  return {
+    aqi:   c.european_aqi,
+    pm25:  Math.round(c.pm2_5),
+    no2:   Math.round(c.nitrogen_dioxide),
+    ozone: Math.round(c.ozone),
+    ...aqiMeta(c.european_aqi),
+  }
+}
