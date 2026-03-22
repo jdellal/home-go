@@ -6,12 +6,16 @@ const STATUS_CONFIG: Record<TrafficResult['status'], { label: string; dot: strin
   dense:   { label: 'Dense',   dot: 'bg-red-500',    text: 'text-red-600 dark:text-red-400',       bg: 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800' },
 }
 
-type Props = { t: TrafficResult; label: string }
+type Props = { t: TrafficResult; label: string; highlighted?: boolean }
 
-export default function TrafficCard({ t, label }: Props) {
+export default function TrafficCard({ t, label, highlighted = false }: Props) {
   const cfg = STATUS_CONFIG[t.status]
+
+  const arrival = new Date(Date.now() + t.durationMin * 60000)
+  const arrivalStr = arrival.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+
   return (
-    <div className={`flex-1 rounded-2xl border p-4 flex flex-col gap-2 ${cfg.bg}`}>
+    <div className={`flex-1 rounded-2xl border p-4 flex flex-col gap-2 ${cfg.bg} ${highlighted ? 'ring-2 ring-indigo-400 dark:ring-indigo-500' : ''}`}>
       <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">{label}</p>
       <div className="flex items-center gap-2">
         <span className={`w-2.5 h-2.5 rounded-full ${cfg.dot} animate-pulse shrink-0`} />
@@ -20,6 +24,9 @@ export default function TrafficCard({ t, label }: Props) {
       <p className="text-xs text-gray-500 dark:text-gray-400">
         {t.distanceKm} km · {t.durationMin} min
         {t.delayMin > 0 && <span className="font-medium"> · +{t.delayMin} min</span>}
+      </p>
+      <p className="text-xs font-medium text-gray-700 dark:text-gray-300">
+        Arrivée estimée : {arrivalStr}
       </p>
     </div>
   )

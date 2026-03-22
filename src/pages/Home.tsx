@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react'
-import { fetchStations, fetchTraffic, type Station, type TrafficBoth } from '../services/api'
+import { fetchStations, fetchTraffic, distanceKm, type Station, type TrafficBoth } from '../services/api'
 import TrafficCard from '../components/TrafficCard'
+
+const Spinner = ({ size = 'w-4 h-4' }: { size?: string }) => (
+  <svg className={`animate-spin ${size}`} fill="none" viewBox="0 0 24 24">
+    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+  </svg>
+)
 
 export default function Home() {
   const [stations, setStations] = useState<Station[]>([])
@@ -11,6 +18,21 @@ export default function Home() {
   const [traffic, setTraffic] = useState<TrafficBoth | null>(null)
   const [trafficLoading, setTrafficLoading] = useState(true)
   const [trafficError, setTrafficError] = useState<string | null>(null)
+
+  const [direction, setDirection] = useState<'aller' | 'retour' | null>(null)
+
+  const FONTANIL = { lat: 45.2458333, lon: 5.6672222 }
+  const GRENOBLE = { lat: 45.1889201, lon: 5.7056439 }
+
+  useEffect(() => {
+    if (!navigator.geolocation) return
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const { latitude, longitude } = pos.coords
+      const dFontanil = distanceKm(latitude, longitude, FONTANIL.lat, FONTANIL.lon)
+      const dGrenoble = distanceKm(latitude, longitude, GRENOBLE.lat, GRENOBLE.lon)
+      setDirection(dFontanil < dGrenoble ? 'aller' : 'retour')
+    })
+  }, [])
 
   const loadPrices = async () => {
     try {
@@ -56,10 +78,7 @@ export default function Home() {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col items-center px-4 py-12">
       {loading && (
         <div className="flex items-center gap-3 text-indigo-600 dark:text-indigo-400">
-          <svg className="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-          </svg>
+          <Spinner size="w-5 h-5" />
           <span>Chargement...</span>
         </div>
       )}
@@ -73,23 +92,19 @@ export default function Home() {
       {!loading && !error && (
         <div className="w-full max-w-xl flex flex-col gap-4">
 
-          {/* --- Bloc Trafic --- */}
-          <div>
+          {/* --- Trafic --- */}
+          <div className="flex flex-col gap-2">
             {trafficLoading && (
               <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                </svg>
-                Analyse du trafic...
+                <Spinner /> Analyse du trafic...
               </div>
             )}
             {trafficError && <p className="text-sm text-red-500">{trafficError}</p>}
             {!trafficLoading && !trafficError && traffic && (
-              <div className="flex flex-col gap-2">
+              <>
                 <div className="flex gap-3">
-                  <TrafficCard t={traffic.aller}  label="Fontanil → Grenoble" />
-                  <TrafficCard t={traffic.retour} label="Grenoble → Fontanil" />
+                  <TrafficCard t={traffic.aller}  label="Fontanil → Grenoble" highlighted={direction === 'aller'} />
+                  <TrafficCard t={traffic.retour} label="Grenoble → Fontanil" highlighted={direction === 'retour'} />
                 </div>
                 <div className="flex justify-end">
                   <button
@@ -97,16 +112,11 @@ export default function Home() {
                     disabled={trafficLoading}
                     className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 disabled:opacity-50"
                   >
-                    {trafficLoading && (
-                      <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                      </svg>
-                    )}
+                    {trafficLoading && <Spinner size="w-3 h-3" />}
                     Actualiser
                   </button>
                 </div>
-              </div>
+              </>
             )}
           </div>
 
@@ -148,7 +158,7 @@ export default function Home() {
             </div>
           ))}
 
-          <div className="flex items-center justify-between mt-2">
+          <div className="flex items-center justify-between">
             <p className="text-xs text-gray-400 dark:text-gray-500">
               {lastFetch ? `Fetché le ${lastFetch.toLocaleTimeString('fr-FR')}` : ''}
             </p>
@@ -157,12 +167,7 @@ export default function Home() {
               disabled={loading}
               className="flex items-center gap-1.5 text-sm text-indigo-600 dark:text-indigo-400 hover:underline font-medium disabled:opacity-50"
             >
-              {loading && (
-                <svg className="animate-spin w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                </svg>
-              )}
+              {loading && <Spinner size="w-3.5 h-3.5" />}
               Rafraîchir
             </button>
           </div>
