@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { fetchStations, fetchTraffic, fetchAirQuality, distanceKm, type Station, type TrafficBoth, type AirQuality } from '../services/api'
+import { fetchStations, fetchTraffic, fetchAirQuality, fetchWeather, distanceKm, type Station, type TrafficBoth, type AirQuality, type WeatherCity } from '../services/api'
 import TrafficCard from '../components/TrafficCard'
 import AirQualityCard from '../components/AirQualityCard'
+import WeatherCard from '../components/WeatherCard'
 
 const Spinner = ({ size = 'w-4 h-4' }: { size?: string }) => (
   <svg className={`animate-spin ${size}`} fill="none" viewBox="0 0 24 24">
@@ -23,6 +24,10 @@ export default function Home() {
   const [air, setAir] = useState<AirQuality | null>(null)
   const [airLoading, setAirLoading] = useState(true)
   const [airError, setAirError] = useState<string | null>(null)
+
+  const [weather, setWeather] = useState<{ saintEgreve: WeatherCity; grenoble: WeatherCity } | null>(null)
+  const [weatherLoading, setWeatherLoading] = useState(true)
+  const [weatherError, setWeatherError] = useState<string | null>(null)
 
   const [direction, setDirection] = useState<'aller' | 'retour' | null>(null)
 
@@ -79,10 +84,24 @@ export default function Home() {
     }
   }
 
+  const loadWeather = async () => {
+    try {
+      setWeatherLoading(true)
+      setWeatherError(null)
+      const data = await fetchWeather()
+      setWeather(data)
+    } catch {
+      setWeatherError('Impossible de recuperer la meteo.')
+    } finally {
+      setWeatherLoading(false)
+    }
+  }
+
   useEffect(() => {
     loadPrices()
     loadTraffic()
     loadAir()
+    loadWeather()
   }, [])
 
   const formatDate = (iso: string | null) => {
@@ -94,7 +113,7 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col items-center px-4 py-12">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col items-center px-4 py-4">
       {loading && (
         <div className="flex items-center gap-3 text-indigo-600 dark:text-indigo-400">
           <Spinner size="w-5 h-5" />
@@ -110,7 +129,6 @@ export default function Home() {
 
       {!loading && !error && (
         <div className="w-full max-w-xl flex flex-col gap-4">
-
           {/* --- Trafic --- */}
           <div className="flex flex-col gap-2">
             {trafficLoading && (
@@ -125,19 +143,20 @@ export default function Home() {
                   <TrafficCard t={traffic.aller}  label="Fontanil → Grenoble" highlighted={direction === 'aller'} />
                   <TrafficCard t={traffic.retour} label="Grenoble → Fontanil" highlighted={direction === 'retour'} />
                 </div>
-                <div className="flex justify-end">
-                  <button
-                    onClick={loadTraffic}
-                    disabled={trafficLoading}
-                    className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 disabled:opacity-50"
-                  >
-                    {trafficLoading && <Spinner size="w-3 h-3" />}
-                    Actualiser
-                  </button>
-                </div>
               </>
             )}
           </div>
+
+          {/* --- Meteo --- */}
+          {weatherLoading && (
+            <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+              <Spinner /> Météo...
+            </div>
+          )}
+          {weatherError && <p className="text-sm text-red-500">{weatherError}</p>}
+          {!weatherLoading && !weatherError && weather && (
+            <WeatherCard saintEgreve={weather.saintEgreve} grenoble={weather.grenoble} />
+          )}
 
           {/* --- Qualite de l'air --- */}
           {airLoading && (
@@ -158,47 +177,47 @@ export default function Home() {
                   : 'border-gray-200 dark:border-gray-700 p-4'
               }`}
             >
-              <div>
-                {index === 0 && (
-                  <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wide">
-                    Le moins cher
-                  </span>
-                )}
-                <p className={`font-semibold text-gray-900 dark:text-white ${index === 0 ? 'text-lg' : 'text-base'}`}>
-                  {s.ville}
-                </p>
-                <p className={`text-gray-500 dark:text-gray-400 ${index === 0 ? 'text-sm' : 'text-xs'}`}>
-                  {s.adresse}
-                </p>
-                <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-                  Mis à jour le {formatDate(s.gazole_maj)}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-1">
-                  Gazole
-                </p>
-                <p className={`font-bold text-indigo-600 dark:text-indigo-400 ${index === 0 ? 'text-3xl' : 'text-xl'}`}>
-                  {s.gazole_prix !== null ? `${s.gazole_prix.toFixed(3)} €` : '—'}
-                </p>
-                <p className="text-xs text-gray-400 dark:text-gray-500">par litre</p>
-              </div>
+              {index === 0 ? (
+                <>
+                  <div>
+                    <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wide">
+                      Le moins cher
+                    </span>
+                    <p className="font-semibold text-gray-900 dark:text-white text-lg">{s.ville}</p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{s.adresse}</p>
+                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                      Mis à jour le {formatDate(s.gazole_maj)}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-1">Gazole</p>
+                    <p className="text-3xl font-bold text-indigo-600 dark:text-indigo-400">
+                      {s.gazole_prix !== null ? `${s.gazole_prix.toFixed(3)} €` : '—'}
+                    </p>
+                    <p className="text-xs text-gray-400 dark:text-gray-500">par litre</p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">{s.ville}</p>
+                  <div className="text-right">
+                    <p className="text-base font-bold text-indigo-600 dark:text-indigo-400">
+                      {s.gazole_prix !== null ? `${s.gazole_prix.toFixed(3)} €` : '—'}
+                    </p>
+                    <p className="text-xs text-gray-400 dark:text-gray-500">
+                      Maj {formatDate(s.gazole_maj)}
+                    </p>
+                  </div>
+                </>
+              )}
             </div>
           ))}
 
-          <div className="flex items-center justify-between">
+          {lastFetch && (
             <p className="text-xs text-gray-400 dark:text-gray-500">
-              {lastFetch ? `Fetché le ${lastFetch.toLocaleTimeString('fr-FR')}` : ''}
+              Fetché le {lastFetch.toLocaleTimeString('fr-FR')}
             </p>
-            <button
-              onClick={loadPrices}
-              disabled={loading}
-              className="flex items-center gap-1.5 text-sm text-indigo-600 dark:text-indigo-400 hover:underline font-medium disabled:opacity-50"
-            >
-              {loading && <Spinner size="w-3.5 h-3.5" />}
-              Rafraîchir
-            </button>
-          </div>
+          )}
 
         </div>
       )}

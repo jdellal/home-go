@@ -77,6 +77,64 @@ export async function fetchTraffic(): Promise<TrafficBoth> {
   return { aller, retour }
 }
 
+// --- Meteo Open-Meteo ---
+
+export type WeatherCity = {
+  city: string
+  temp: number
+  feelsLike: number
+  precipProb: number
+  icon: string
+  label: string
+}
+
+function wmoInfo(code: number): { icon: string; label: string } {
+  if (code === 0)                    return { icon: '☀️',  label: 'Ensoleillé' }
+  if (code === 1)                    return { icon: '🌤️', label: 'Peu nuageux' }
+  if (code === 2)                    return { icon: '⛅',  label: 'Nuageux' }
+  if (code === 3)                    return { icon: '☁️',  label: 'Couvert' }
+  if (code === 45 || code === 48)    return { icon: '🌫️', label: 'Brouillard' }
+  if (code >= 51 && code <= 55)      return { icon: '🌦️', label: 'Bruine' }
+  if (code >= 61 && code <= 65)      return { icon: '🌧️', label: 'Pluie' }
+  if (code >= 71 && code <= 75)      return { icon: '🌨️', label: 'Neige' }
+  if (code >= 80 && code <= 82)      return { icon: '🌧️', label: 'Averses' }
+  if (code >= 85 && code <= 86)      return { icon: '🌨️', label: 'Averses neige' }
+  if (code >= 95)                    return { icon: '⛈️',  label: 'Orage' }
+  return { icon: '🌡️', label: 'Inconnu' }
+}
+
+async function fetchWeatherCity(city: string, lat: number, lon: number): Promise<WeatherCity> {
+  const url =
+    `https://api.open-meteo.com/v1/forecast` +
+    `?latitude=${lat}&longitude=${lon}` +
+    `&current=temperature_2m,apparent_temperature,weather_code` +
+    `&hourly=precipitation_probability&forecast_days=1&timezone=Europe%2FParis`
+
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`Météo ${res.status}`)
+  const data = await res.json()
+
+  const c = data.current
+  const nowHour = new Date(c.time).getHours()
+  const precipProb = data.hourly.precipitation_probability[nowHour] ?? 0
+
+  return {
+    city,
+    temp: Math.round(c.temperature_2m),
+    feelsLike: Math.round(c.apparent_temperature),
+    precipProb,
+    ...wmoInfo(c.weather_code),
+  }
+}
+
+export async function fetchWeather(): Promise<{ saintEgreve: WeatherCity; grenoble: WeatherCity }> {
+  const [saintEgreve, grenoble] = await Promise.all([
+    fetchWeatherCity('St-Égrève', 45.2272, 5.6847),
+    fetchWeatherCity('Grenoble',  45.1885, 5.7245),
+  ])
+  return { saintEgreve, grenoble }
+}
+
 // --- Qualite de l'air Open-Meteo ---
 
 export type AirQuality = {
