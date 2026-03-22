@@ -1,11 +1,21 @@
 import { useEffect, useState } from 'react'
-import { fetchStations, type Station } from '../services/api'
+import { fetchStations, fetchTraffic, type Station, type TrafficResult } from '../services/api'
+
+const STATUS_CONFIG = {
+  fluide:  { label: 'Trafic fluide',  dot: 'bg-green-500',  text: 'text-green-600 dark:text-green-400',  bg: 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' },
+  ralenti: { label: 'Trafic ralenti', dot: 'bg-orange-500', text: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800' },
+  dense:   { label: 'Trafic dense',   dot: 'bg-red-500',    text: 'text-red-600 dark:text-red-400',       bg: 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800' },
+}
 
 export default function Home() {
   const [stations, setStations] = useState<Station[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [lastFetch, setLastFetch] = useState<Date | null>(null)
+
+  const [traffic, setTraffic] = useState<TrafficResult | null>(null)
+  const [trafficLoading, setTrafficLoading] = useState(true)
+  const [trafficError, setTrafficError] = useState<string | null>(null)
 
   const loadPrices = async () => {
     try {
@@ -21,23 +31,34 @@ export default function Home() {
     }
   }
 
+  const loadTraffic = async () => {
+    try {
+      setTrafficLoading(true)
+      setTrafficError(null)
+      const data = await fetchTraffic()
+      setTraffic(data)
+    } catch {
+      setTrafficError('Impossible de recuperer le trafic.')
+    } finally {
+      setTrafficLoading(false)
+    }
+  }
+
   useEffect(() => {
     loadPrices()
+    loadTraffic()
   }, [])
 
   const formatDate = (iso: string | null) => {
     if (!iso) return '—'
     return new Date(iso).toLocaleString('fr-FR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
+      day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit',
     })
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col items-center px-4 py-12">
       <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white mb-2 text-center">
         Prix du Gazole
       </h1>
@@ -45,6 +66,7 @@ export default function Home() {
         Saint-Égrève · Isère · Données en temps réel
       </p>
 
+      {/* --- Prix stations --- */}
       {loading && (
         <div className="flex items-center gap-3 text-indigo-600 dark:text-indigo-400">
           <svg className="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24">
@@ -110,6 +132,51 @@ export default function Home() {
             >
               Rafraîchir
             </button>
+          </div>
+
+          {/* --- Bloc Trafic --- */}
+          <div className="mt-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-2">
+              Trajet · Fontanil-Cornillon → Grenoble Berriat
+            </p>
+
+            {trafficLoading && (
+              <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                </svg>
+                Analyse du trafic...
+              </div>
+            )}
+
+            {trafficError && (
+              <p className="text-sm text-red-500">{trafficError}</p>
+            )}
+
+            {!trafficLoading && !trafficError && traffic && (() => {
+              const cfg = STATUS_CONFIG[traffic.status]
+              return (
+                <div className={`rounded-2xl border p-5 flex items-center justify-between ${cfg.bg}`}>
+                  <div className="flex items-center gap-3">
+                    <span className={`w-3 h-3 rounded-full ${cfg.dot} animate-pulse`} />
+                    <div>
+                      <p className={`font-semibold text-base ${cfg.text}`}>{cfg.label}</p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                        {traffic.distanceKm} km · {traffic.durationMin} min
+                        {traffic.delayMin > 0 && ` · +${traffic.delayMin} min de retard`}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={loadTraffic}
+                    className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                  >
+                    Actualiser
+                  </button>
+                </div>
+              )
+            })()}
           </div>
         </div>
       )}

@@ -1,6 +1,6 @@
 const API_URL =
   `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records` +
-  `?where=id=38120001+OR+id=38120002&select=id,ville,adresse,gazole_prix,gazole_maj`
+  `?where=id%20IN%20(38120001%2C38120002)&select=id,ville,adresse,gazole_prix,gazole_maj`
 
 export type Station = {
   id: number
@@ -14,8 +14,42 @@ export async function fetchStations(): Promise<Station[]> {
   const res = await fetch(API_URL)
   if (!res.ok) throw new Error(`Erreur HTTP ${res.status}`)
   const data = await res.json()
-  const sorted = [...data.results].sort(
+const sorted = [...data.results].sort(
     (a: Station, b: Station) => (a.gazole_prix ?? Infinity) - (b.gazole_prix ?? Infinity)
   )
   return sorted
+}
+
+// --- Trafic TomTom ---
+
+const ORIGIN = '45.2458333,5.6672222'       // Fontanil-Cornillon
+const DESTINATION = '45.1889201,5.7056439'  // Grenoble Berriat
+const TOMTOM_KEY = import.meta.env.VITE_TOMTOM_KEY
+
+export type TrafficResult = {
+  distanceKm: number
+  durationMin: number
+  delayMin: number
+  status: 'fluide' | 'ralenti' | 'dense'
+}
+
+export async function fetchTraffic(): Promise<TrafficResult> {
+  const url =
+    `https://api.tomtom.com/routing/1/calculateRoute/${ORIGIN}:${DESTINATION}/json` +
+    `?travelMode=car&traffic=true&key=${TOMTOM_KEY}`
+
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`Erreur TomTom ${res.status}`)
+  const data = await res.json()
+
+  const summary = data.routes[0].summary
+  const durationMin = Math.round(summary.travelTimeInSeconds / 60)
+  const delayMin = Math.round(summary.trafficDelayInSeconds / 60)
+  const distanceKm = Math.round(summary.lengthInMeters / 100) / 10
+
+  let status: TrafficResult['status'] = 'fluide'
+  if (delayMin >= 10) status = 'dense'
+  else if (delayMin >= 3) status = 'ralenti'
+
+  return { distanceKm, durationMin, delayMin, status }
 }
