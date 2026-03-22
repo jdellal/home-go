@@ -3,6 +3,7 @@ import { fetchStations, fetchTraffic, fetchAirQuality, fetchWeather, distanceKm,
 import TrafficCard from '../components/TrafficCard'
 import AirQualityCard from '../components/AirQualityCard'
 import WeatherCard from '../components/WeatherCard'
+import InstallPrompt from '../components/InstallPrompt'
 
 const Spinner = ({ size = 'w-4 h-4' }: { size?: string }) => (
   <svg className={`animate-spin ${size}`} fill="none" viewBox="0 0 24 24">
@@ -212,6 +213,8 @@ export default function Home() {
               )}
             </div>
           ))}
+
+          <InstallPrompt />
 
           {lastFetch && (
             <p className="text-xs text-gray-400 dark:text-gray-500">
