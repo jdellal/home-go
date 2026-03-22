@@ -1,10 +1,27 @@
 import { useEffect, useState } from 'react'
-import { fetchStations, fetchTraffic, type Station, type TrafficResult } from '../services/api'
+import { fetchStations, fetchTraffic, type Station, type TrafficResult, type TrafficBoth } from '../services/api'
 
-const STATUS_CONFIG = {
-  fluide:  { label: 'Trafic fluide',  dot: 'bg-green-500',  text: 'text-green-600 dark:text-green-400',  bg: 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' },
-  ralenti: { label: 'Trafic ralenti', dot: 'bg-orange-500', text: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800' },
-  dense:   { label: 'Trafic dense',   dot: 'bg-red-500',    text: 'text-red-600 dark:text-red-400',       bg: 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800' },
+const STATUS_CONFIG: Record<TrafficResult['status'], { label: string; dot: string; text: string; bg: string }> = {
+  fluide:  { label: 'Fluide',  dot: 'bg-green-500',  text: 'text-green-600 dark:text-green-400',  bg: 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800' },
+  ralenti: { label: 'Ralenti', dot: 'bg-orange-500', text: 'text-orange-600 dark:text-orange-400', bg: 'bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800' },
+  dense:   { label: 'Dense',   dot: 'bg-red-500',    text: 'text-red-600 dark:text-red-400',       bg: 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800' },
+}
+
+function TrafficCard({ t, label }: { t: TrafficResult; label: string }) {
+  const cfg = STATUS_CONFIG[t.status]
+  return (
+    <div className={`flex-1 rounded-2xl border p-4 flex flex-col gap-2 ${cfg.bg}`}>
+      <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">{label}</p>
+      <div className="flex items-center gap-2">
+        <span className={`w-2.5 h-2.5 rounded-full ${cfg.dot} animate-pulse shrink-0`} />
+        <p className={`font-semibold text-sm ${cfg.text}`}>{cfg.label}</p>
+      </div>
+      <p className="text-xs text-gray-500 dark:text-gray-400">
+        {t.distanceKm} km · {t.durationMin} min
+        {t.delayMin > 0 && <span className="font-medium"> · +{t.delayMin} min</span>}
+      </p>
+    </div>
+  )
 }
 
 export default function Home() {
@@ -13,7 +30,7 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null)
   const [lastFetch, setLastFetch] = useState<Date | null>(null)
 
-  const [traffic, setTraffic] = useState<TrafficResult | null>(null)
+  const [traffic, setTraffic] = useState<TrafficBoth | null>(null)
   const [trafficLoading, setTrafficLoading] = useState(true)
   const [trafficError, setTrafficError] = useState<string | null>(null)
 
@@ -66,7 +83,6 @@ export default function Home() {
         Saint-Égrève · Isère · Données en temps réel
       </p>
 
-      {/* --- Prix stations --- */}
       {loading && (
         <div className="flex items-center gap-3 text-indigo-600 dark:text-indigo-400">
           <svg className="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24">
@@ -85,6 +101,45 @@ export default function Home() {
 
       {!loading && !error && (
         <div className="w-full max-w-xl flex flex-col gap-4">
+
+          {/* --- Bloc Trafic --- */}
+          <div>
+            {trafficLoading && (
+              <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                </svg>
+                Analyse du trafic...
+              </div>
+            )}
+            {trafficError && <p className="text-sm text-red-500">{trafficError}</p>}
+            {!trafficLoading && !trafficError && traffic && (
+              <div className="flex flex-col gap-2">
+                <div className="flex gap-3">
+                  <TrafficCard t={traffic.aller}  label="Fontanil → Grenoble" />
+                  <TrafficCard t={traffic.retour} label="Grenoble → Fontanil" />
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    onClick={loadTraffic}
+                    disabled={trafficLoading}
+                    className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 disabled:opacity-50"
+                  >
+                    {trafficLoading && (
+                      <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                      </svg>
+                    )}
+                    Actualiser
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* --- Prix stations --- */}
           {stations.map((s, index) => (
             <div
               key={s.id}
@@ -141,57 +196,6 @@ export default function Home() {
             </button>
           </div>
 
-          {/* --- Bloc Trafic --- */}
-          <div className="mt-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-2">
-              Trajet · Fontanil-Cornillon → Grenoble Berriat
-            </p>
-
-            {trafficLoading && (
-              <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                <svg className="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                </svg>
-                Analyse du trafic...
-              </div>
-            )}
-
-            {trafficError && (
-              <p className="text-sm text-red-500">{trafficError}</p>
-            )}
-
-            {!trafficLoading && !trafficError && traffic && (() => {
-              const cfg = STATUS_CONFIG[traffic.status]
-              return (
-                <div className={`rounded-2xl border p-5 flex items-center justify-between ${cfg.bg}`}>
-                  <div className="flex items-center gap-3">
-                    <span className={`w-3 h-3 rounded-full ${cfg.dot} animate-pulse`} />
-                    <div>
-                      <p className={`font-semibold text-base ${cfg.text}`}>{cfg.label}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                        {traffic.distanceKm} km · {traffic.durationMin} min
-                        {traffic.delayMin > 0 && ` · +${traffic.delayMin} min de retard`}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    onClick={loadTraffic}
-                    disabled={trafficLoading}
-                    className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 disabled:opacity-50"
-                  >
-                    {trafficLoading && (
-                      <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                      </svg>
-                    )}
-                    Actualiser
-                  </button>
-                </div>
-              )
-            })()}
-          </div>
         </div>
       )}
     </div>

@@ -22,8 +22,8 @@ const sorted = [...data.results].sort(
 
 // --- Trafic TomTom ---
 
-const ORIGIN = '45.2458333,5.6672222'       // Fontanil-Cornillon
-const DESTINATION = '45.1889201,5.7056439'  // Grenoble Berriat
+const FONTANIL = '45.2458333,5.6672222'
+const GRENOBLE = '45.1889201,5.7056439'
 const TOMTOM_KEY = import.meta.env.VITE_TOMTOM_KEY
 
 export type TrafficResult = {
@@ -33,9 +33,14 @@ export type TrafficResult = {
   status: 'fluide' | 'ralenti' | 'dense'
 }
 
-export async function fetchTraffic(): Promise<TrafficResult> {
+export type TrafficBoth = {
+  aller: TrafficResult   // Fontanil → Grenoble
+  retour: TrafficResult  // Grenoble → Fontanil
+}
+
+async function fetchOneDirection(from: string, to: string): Promise<TrafficResult> {
   const url =
-    `https://api.tomtom.com/routing/1/calculateRoute/${ORIGIN}:${DESTINATION}/json` +
+    `https://api.tomtom.com/routing/1/calculateRoute/${from}:${to}/json` +
     `?travelMode=car&traffic=true&key=${TOMTOM_KEY}`
 
   const res = await fetch(url)
@@ -52,4 +57,12 @@ export async function fetchTraffic(): Promise<TrafficResult> {
   else if (delayMin >= 3) status = 'ralenti'
 
   return { distanceKm, durationMin, delayMin, status }
+}
+
+export async function fetchTraffic(): Promise<TrafficBoth> {
+  const [aller, retour] = await Promise.all([
+    fetchOneDirection(FONTANIL, GRENOBLE),
+    fetchOneDirection(GRENOBLE, FONTANIL),
+  ])
+  return { aller, retour }
 }
