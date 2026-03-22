@@ -128,8 +128,15 @@ export default function Home() {
             </p>
             <button
               onClick={loadPrices}
-              className="text-sm text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
+              disabled={loading}
+              className="flex items-center gap-1.5 text-sm text-indigo-600 dark:text-indigo-400 hover:underline font-medium disabled:opacity-50"
             >
+              {loading && (
+                <svg className="animate-spin w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                </svg>
+              )}
               Rafraîchir
             </button>
           </div>
@@ -170,8 +177,15 @@ export default function Home() {
                   </div>
                   <button
                     onClick={loadTraffic}
-                    className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                    disabled={trafficLoading}
+                    className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 disabled:opacity-50"
                   >
+                    {trafficLoading && (
+                      <svg className="animate-spin w-3 h-3" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                      </svg>
+                    )}
                     Actualiser
                   </button>
                 </div>
